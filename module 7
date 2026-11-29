@@ -1,0 +1,96 @@
+part.h
+// ===== Class Begin: Partner =====
+// Business Partner 1 or 2 (the role string tells which one).
+class Partner : public BusinessRelations {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    Partner(const string& name, const string& role, const string& nat, int position);
+    virtual ~Partner();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+// ===== Class Begin: PA =====
+// Personal Assistant: inherits BusinessRelations AND CloseRelations
+// -> this is the diamond (Suspect is shared through virtual inheritance).
+class PA : public BusinessRelations, public CloseRelations {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    PA(const string& name, const string& nat, int position);
+    virtual ~PA();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+---------------------------------------
+part.cpp
+
+
+// Builds Partner 1 or Partner 2 depending on the role string.
+// Suspect is a virtual base, so the most derived class initializes it.
+Partner::Partner(const string& name, const string& role, const string& nat, int position)
+    : Suspect(name, role, nat), BusinessRelations(name, role, nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+// Nothing to free here.
+// Virtual so the correct destructor chain is used.
+Partner::~Partner() {}
+
+// Polymorphic display for a business partner.
+// Overrides the pure virtual function of Character.
+void Partner::display() const {
+    cout << *this << " - Business Partner of the owner" << endl;
+}
+
+// Partners can only be interviewed with credibility 50 or more.
+// Used by the interview check.
+int Partner::getMinCredibility() const { return 50; }
+
+// Builds the clue given by this partner.
+// The row is always Word 2.
+Clue Partner::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+
+// Stores the letter this partner will give.
+// Called by the engine after the culprit is selected.
+void Partner::setClueLetter(char letter) { letterClueChar = letter; }
+
+// =====================================================================
+//  PA  (diamond: BusinessRelations + CloseRelations)
+// =====================================================================
+
+// Builds the PA. We initialize the shared virtual base Suspect here.
+// Both parents are then constructed on top of it.
+PA::PA(const string& name, const string& nat, int position)
+    : Suspect(name, "PA", nat), BusinessRelations(name, "PA", nat), CloseRelations(name, "PA", nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+// Nothing to free here.
+// Virtual so the correct destructor chain is used.
+PA::~PA() {}
+
+// Polymorphic display for the PA.
+// Overrides the pure virtual function of Character.
+void PA::display() const {
+    cout << *this << " - Personal Assistant, right hand of the owner" << endl;
+}
+
+// The PA knows the secrets, so credibility 35 is enough.
+// Used by the interview check.
+int PA::getMinCredibility() const { return 35; }
+
+// Builds the clue given by the PA.
+// The row is always Word 2.
+Clue PA::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+
+// Stores the letter the PA will give.
+// Called by the engine after the culprit is selected.
+void PA::setClueLetter(char letter) { letterClueChar = letter; }
