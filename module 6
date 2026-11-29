@@ -1,0 +1,77 @@
+part.h
+
+// ===== Class Begin: Suspect =====
+// Abstract parent of all seven suspect roles.
+class Suspect : public Character {
+public:
+    Suspect(const string& name, const string& role, const string& nat);
+    virtual ~Suspect();
+};
+
+// ===== Class Begin: BusinessRelations =====
+// Group of suspects connected with the owner's business.
+// VIRTUAL inheritance from Suspect solves the diamond problem of PA.
+class BusinessRelations : virtual public Suspect {
+public:
+    BusinessRelations(const string& name, const string& role, const string& nat);
+    virtual ~BusinessRelations();
+};
+
+// ===== Class Begin: CloseRelations =====
+// Group of suspects who are close to the owner personally.
+// Also uses VIRTUAL inheritance from Suspect (diamond solution).
+class CloseRelations : virtual public Suspect {
+public:
+    CloseRelations(const string& name, const string& role, const string& nat);
+    virtual ~CloseRelations();
+};
+
+// ===== Class Begin: HouseHelp =====
+// Group of staff members: Cook, Guard and Servant.
+class HouseHelp : public Suspect {
+public:
+    HouseHelp(const string& name, const string& role, const string& nat);
+    virtual ~HouseHelp();
+};
+
+-------------------------------------------------------------------------------
+part.cpp
+
+// =====================================================================
+//  SUSPECT GROUPS
+// =====================================================================
+
+// Passes the common data up to Character.
+// Suspect itself stays abstract.
+Suspect::Suspect(const string& name, const string& role, const string& nat) : Character(name, role, nat) {}
+
+// Nothing to free in Suspect.
+// Virtual through Character's virtual destructor.
+Suspect::~Suspect() {}
+
+// Business group constructor forwards data to Suspect.
+// If PA is built, PA itself initializes the shared Suspect part.
+BusinessRelations::BusinessRelations(const string& name, const string& role, const string& nat)
+    : Suspect(name, role, nat) {}
+
+// Nothing to free here.
+// Kept virtual for safe deletion.
+BusinessRelations::~BusinessRelations() {}
+
+// Close relation constructor forwards data to Suspect.
+// If PA is built, PA itself initializes the shared Suspect part.
+CloseRelations::CloseRelations(const string& name, const string& role, const string& nat)
+    : Suspect(name, role, nat) {}
+
+// Nothing to free here.
+// Kept virtual for safe deletion.
+CloseRelations::~CloseRelations() {}
+
+// House help constructor forwards data to Suspect.
+// Cook, Guard and Servant are built on top of it.
+HouseHelp::HouseHelp(const string& name, const string& role, const string& nat)
+    : Suspect(name, role, nat) {}
+
+// Nothing to free here.
+// Kept virtual for safe deletion.
+HouseHelp::~HouseHelp() {}
