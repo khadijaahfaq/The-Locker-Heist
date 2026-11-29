@@ -1,0 +1,125 @@
+part.h
+// ===== Class Begin: Cook =====
+// House help: can be interviewed at any time.
+class Cook : public HouseHelp {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    Cook(const string& name, const string& nat, int position);
+    virtual ~Cook();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+// ===== Class Begin: Guard =====
+// House help: can be interviewed at any time.
+class Guard : public HouseHelp {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    Guard(const string& name, const string& nat, int position);
+    virtual ~Guard();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+// ===== Class Begin: Servant =====
+// House help: can be interviewed at any time.
+class Servant : public HouseHelp {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    Servant(const string& name, const string& nat, int position);
+    virtual ~Servant();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+// ===== Class Begin: OwnersChild =====
+// Teenage child (15-19) of the owner, panicked and hard to interview.
+class OwnersChild : public CloseRelations {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    OwnersChild(const string& name, const string& nat, int position);
+    virtual ~OwnersChild();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+--------------------------------------------------------------------------
+part.cpp
+// =====================================================================
+//  COOK
+// =====================================================================
+
+Cook::Cook(const string& name, const string& nat, int position)
+    : HouseHelp(name, "Cook", nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+Cook::~Cook() {}
+void Cook::display() const {
+    cout << *this << " - Cook of the cottage" << endl;
+}
+int Cook::getMinCredibility() const { return 0; }
+Clue Cook::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+void Cook::setClueLetter(char letter) { letterClueChar = letter; }
+Guard::Guard(const string& name, const string& nat, int position)
+    : HouseHelp(name, "Guard", nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+Guard::~Guard() {}
+void Guard::display() const {
+    cout << *this << " - Security guard of the cottage" << endl;
+}
+int Guard::getMinCredibility() const { return 0; }
+Clue Guard::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+void Guard::setClueLetter(char letter) { letterClueChar = letter; }
+
+Servant::Servant(const string& name, const string& nat, int position)
+    : HouseHelp(name, "Servant", nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+
+Servant::~Servant() {}
+
+
+void Servant::display() const {
+    cout << *this << " - Servant of the cottage" << endl;
+}
+
+int Servant::getMinCredibility() const { return 0; }
+
+
+Clue Servant::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+
+void Servant::setClueLetter(char letter) { letterClueChar = letter; }
+
+OwnersChild::OwnersChild(const string& name, const string& nat, int position)
+    : Suspect(name, "Child", nat), CloseRelations(name, "Child", nat),
+      clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+OwnersChild::~OwnersChild() {}
+void OwnersChild::display() const {
+    cout << *this << " - Owner's panicked teenage child (15-19)" << endl;
+}
+int OwnersChild::getMinCredibility() const { return 75; }
+
+Clue OwnersChild::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+
+void OwnersChild::setClueLetter(char letter) { letterClueChar = letter; }
