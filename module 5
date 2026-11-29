@@ -1,0 +1,206 @@
+part.h
+
+class GameEngine;   // forward declaration, needed for the friend class
+
+
+// Abstract base of everybody in the game (Victim, Suspects, Detective).
+// display() and getMinCredibility() are pure virtual -> polymorphism.
+class Character {
+private:
+    string characterName;
+    string characterRole;
+    string nationality;
+    bool isCulprit;
+    bool interviewed;
+
+public:
+    Character(const string& name, const string& role, const string& nat);
+    virtual ~Character();
+
+    string getName() const;
+    string getRole() const;
+    string getNationality() const;
+    bool getIsCulprit() const;
+    bool isInterviewed() const;
+    void setInterviewed(bool value);
+
+    virtual void display() const = 0;             
+    virtual int getMinCredibility() const = 0;     
+    virtual Clue getClue() const;                  
+    virtual void setClueLetter(char letter);       
+
+    friend ostream& operator<<(ostream& out, const Character& c);
+    friend istream& operator>>(istream& in, Character& c);
+    friend class GameEngine;                       // engine may touch private data
+};
+
+// ===== Class Begin: Victim =====
+// The French business owner. Interrogated but never a suspect.
+class Victim : public Character {
+private:
+    WordRow clueRowChar;
+    char letterClueChar;
+    int boardPosChar;
+public:
+    Victim(const string& name, const string& nat, int position);
+    virtual ~Victim();
+    void display() const override;
+    int getMinCredibility() const override;
+    Clue getClue() const override;
+    void setClueLetter(char letter) override;
+};
+
+// ===== Class Begin: Detective =====
+// The player. Stores credibility and the turn count only
+// (GameEngine is the one who increments the turns).
+class Detective : public Character {
+private:
+    int credibility;
+    int turns;
+public:
+    Detective(const string& name = "Detective");
+    virtual ~Detective();
+    void display() const override;
+    int getMinCredibility() const override;
+    int getCredibility() const;
+    int getTurns() const;
+    void setCredibility(int value);
+    void reduceCredibility(int amount);
+    void addTurn();
+};
+----------------------------------------------------------------------------------
+part.cpp
+// =====================================================================
+//  CHARACTER
+// =====================================================================
+
+// Stores the common data of every person in the game.
+// A new character is not culprit and not interviewed.
+Character::Character(const string& name, const string& role, const string& nat)
+    : characterName(name), characterRole(role), nationality(nat), isCulprit(false), interviewed(false) {}
+
+// Virtual destructor: deleting a child through a Character pointer is safe.
+// Nothing to free in the base class.
+Character::~Character() {}
+
+// Getter for the name of the character.
+// Name is private so we utilize this function to read it.
+string Character::getName() const { return characterName; }
+
+// Getter for the role (Cook, Guard, Partner_1...).
+// The role is used by the engine to find the culprit.
+string Character::getRole() const { return characterRole; }
+
+// Getter for the nationality.
+// Nationality is part of the final hint.
+string Character::getNationality() const { return nationality; }
+
+// Tells whether this character was chosen as the culprit.
+// Only the engine sets it (friend class).
+bool Character::getIsCulprit() const { return isCulprit; }
+
+// Tells whether the detective has already interviewed this person.
+// Shown in the character menu.
+bool Character::isInterviewed() const { return interviewed; }
+
+// Setter for the interviewed flag.
+// Called after the first successful interview.
+void Character::setInterviewed(bool value) { interviewed = value; }
+
+// Default clue (no letter). Characters that give letters override this.
+// The Detective keeps this default because he gives no clue.
+Clue Character::getClue() const { return Clue(); }
+
+// Default does nothing. Characters that store a letter override it.
+// The engine calls it for everyone after the culprit is chosen.
+void Character::setClueLetter(char letter) { (void)letter; }
+
+// Prints "Name [Role, Nationality]" to any output stream.
+// Friend function so it can read private members directly.
+ostream& operator<<(ostream& out, const Character& c) {
+    out << c.characterName << " [" << c.characterRole << ", " << c.nationality << "]";
+    return out;
+}
+
+// Reads name, role and nationality from an input stream.
+// Friend function so it can write private members directly.
+istream& operator>>(istream& in, Character& c) {
+    in >> c.characterName >> c.characterRole >> c.nationality;
+    return in;
+}
+
+// =====================================================================
+//  VICTIM
+// =====================================================================
+
+// The victim gives a letter for Word 2 at the given position.
+// The letter is set later when the culprit is chosen.
+Victim::Victim(const string& name, const string& nat, int position)
+    : Character(name, "Victim", nat), clueRowChar(WORD_2), letterClueChar('?'), boardPosChar(position) {}
+
+// Nothing to free: the victim owns no heap memory.
+// Virtual so the right destructor runs through a base pointer.
+Victim::~Victim() {}
+
+// Polymorphic display: shows the victim with a short description.
+// Overrides the pure virtual function of Character.
+void Victim::display() const {
+    cout << *this << " - Business Owner (victim, not a suspect)" << endl;
+}
+
+// The owner is shaken, so the detective needs credibility 80.
+// Used by the interview check.
+int Victim::getMinCredibility() const { return 80; }
+
+// Builds the clue (letter + position) given by the victim.
+// The row is always Word 2.
+Clue Victim::getClue() const { return Clue(letterClueChar, boardPosChar, clueRowChar); }
+
+// Stores the letter that this person will give.
+// Called by the engine after the culprit is selected.
+void Victim::setClueLetter(char letter) { letterClueChar = letter; }
+
+// =====================================================================
+//  DETECTIVE
+// =====================================================================
+
+// Creates the player with full credibility (100) and zero turns.
+// The engine later sets the credibility from rules.txt.
+Detective::Detective(const string& name) : Character(name, "Detective", "Malay"), credibility(100), turns(0) {}
+
+// Nothing to free here.
+// Virtual destructor keeps polymorphic deletion safe.
+Detective::~Detective() {}
+
+// Shows the detective with credibility and turns.
+// Overrides the pure virtual function of Character.
+void Detective::display() const {
+    cout << *this << " | Credibility: " << credibility << " | Turns used: " << turns << endl;
+}
+
+// The detective is the one who interviews, so no limit applies.
+// Returns 0 only to satisfy the pure virtual function.
+int Detective::getMinCredibility() const { return 0; }
+
+// Getter for credibility points left.
+// The engine uses it for lock checks and game over checks.
+int Detective::getCredibility() const { return credibility; }
+
+// Getter for the number of turns used so far.
+// Detective only stores the count; the engine increments it.
+int Detective::getTurns() const { return turns; }
+
+// Sets the credibility (used when a new game starts).
+// Negative values are corrected to zero.
+void Detective::setCredibility(int value) { credibility = (value < 0) ? 0 : value; }
+
+// Subtracts points for a wrong step, never going below zero.
+// Called for wrong words and wrong accusations.
+void Detective::reduceCredibility(int amount) {
+    credibility -= amount;
+    if (credibility < 0) credibility = 0;
+}
+
+// Adds one to the turn counter.
+// Called by GameEngine after every counted action.
+void Detective::addTurn() { turns++; }
