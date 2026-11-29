@@ -1,0 +1,281 @@
+part.h
+
+// =====================================================================
+//  CLASS: GameEngine (Singleton)
+// =====================================================================
+
+// ===== Class Begin: GameEngine =====
+// Runs the whole game as ONE object (Singleton pattern).
+// Composition: Detective, Cottage, Scrabble, two TileRacks, Characters.
+// Association: ScoreBoard (pointer, engine does not own it).
+class GameEngine {
+private:
+    static GameEngine* instance;
+
+    Detective detective;
+    Cottage cottage;
+    Scrabble scrabble;
+    TileRack rackWord1;
+    TileRack rackWord2;
+    Character* people[8];          // index 0 = victim, 1..7 = suspects
+    char letterTable[8][7];        // letters of every person for each culprit profile
+    ScoreBoard* scoreBoard;
+
+    GameState state;
+    int maxTurns;
+    int startCredibility;
+    int wrongTurnPenalty;
+    int wrongWordPenalty;
+    string rulesText;
+    string culpritRole;
+
+    GameEngine();
+    GameEngine(const GameEngine&);              // copying a singleton is not allowed
+    GameEngine& operator=(const GameEngine&);
+
+    void loadRules();
+    void loadCharacters();
+    void selectCulprit();
+    int readClueFile(string roles[], string words1[], string words2[]) const;
+    Character* createCharacter(const string& role, const string& name,
+                               const string& nat, int position);
+    void clearPeople();
+
+    void showMainMenu();
+    void startNewGame();
+    void showAbout();
+    void showRules();
+    void showScoreBoard();
+
+    void playTurn();
+    void showStatus();
+    void visitLocation();
+    void interviewPerson();
+    void formWord();
+    void accuseSuspect();
+    void quitGame();
+    void collectClue(const Clue& clue);
+    void announceClue(const Clue& clue) const;
+    void revealCulprit();
+    bool checkGameOver();
+    void finishGame(bool won);
+
+public:
+    static GameEngine* getInstance();
+    static void destroyInstance();
+    ~GameEngine();
+
+    void setScoreBoard(ScoreBoard* board);
+    void runStep();
+    bool isRunning() const;
+    void waitForUser() const;
+};
+
+---------------------------------------------------------------------
+part.cpp
+
+// =====================================================================
+//  GAME ENGINE (Singleton)
+// =====================================================================
+
+GameEngine* GameEngine::instance = 0;
+
+// Private constructor (Singleton): nobody outside can create an engine.
+// It seeds rand(), sets default rules and prepares empty people slots.
+GameEngine::GameEngine()
+    : detective("Detective"), rackWord1(7), rackWord2(8), scoreBoard(0), state(GAME_MENU),
+      maxTurns(25), startCredibility(100), wrongTurnPenalty(5), wrongWordPenalty(10) {
+    srand((unsigned int)time(0));
+    for (int i = 0; i < 8; i++) {
+        people[i] = 0;
+        for (int j = 0; j < 7; j++) letterTable[i][j] = '?';
+    }
+    loadRules();
+}
+
+// Returns the one and only engine; creates it on the first call.
+// This is the access method of the Singleton pattern.
+GameEngine* GameEngine::getInstance() {
+    if (instance == 0) instance = new GameEngine();
+    return instance;
+}
+
+// Deletes the engine at the end of the program.
+// Prevents a memory leak of the singleton object.
+void GameEngine::destroyInstance() {
+    delete instance;
+    instance = 0;
+}
+
+// Destructor frees every Character created on the heap.
+// Detective, Cottage, Scrabble and racks clean themselves.
+GameEngine::~GameEngine() {
+    clearPeople();
+}
+
+// Association: the engine only uses the score board, it does not own it.
+// main() creates the board and gives its address here.
+void GameEngine::setScoreBoard(ScoreBoard* board) { scoreBoard = board; }
+
+// Tells main() whether the game loop should continue.
+// It becomes false after choosing Exit.
+bool GameEngine::isRunning() const { return state != GAME_EXIT; }
+
+// Pauses the screen until the player presses Enter.
+// If the input is closed it simply returns.
+void GameEngine::waitForUser() const {
+    cout << endl << "Press Enter to continue...";
+    string dummy;
+    getline(cin, dummy);
+}
+
+// Deletes all Character objects and resets the pointers to null.
+// Safe to call many times.
+void GameEngine::clearPeople() {
+    for (int i = 0; i < 8; i++) {
+        delete people[i];     // virtual destructor -> correct child destructor runs
+        people[i] = 0;
+    }
+}
+
+// Reads rules.txt (Max Turns, Starting Credibility, penalties).
+// Falls back to default values if the file is missing or corrupt.
+void GameEngine::loadRules() {
+    maxTurns = 25;
+    startCredibility = 100;
+    wrongTurnPenalty = 5;
+    wrongWordPenalty = 10;
+    rulesText = "Max Turns = 25\nStarting Credibility = 100\nEvery Wrong Turn = - 05\n"
+                "Every Wrong Word = - 10\nWin Condition = Accuse Correct Culprit\n"
+                "Lose Condition = Credibility is Zero or Turns Exhausted\n";
+
+    ifstream file("rules.txt");
+    if (!file.is_open()) {
+        cout << "HEIST ERROR: rules.txt not found, default rules are used." << endl;
+        return;
+    }
+    string text = "";
+    int found = 0;
+    bool corrupt = false;
+    int tTurns = 25, tCred = 100, tTurnPen = 5, tWordPen = 10;
+    string line;
+    while (getline(file, line)) {
+        line = trimText(line);
+        if (line.empty() || line[0] == '#') continue;
+        text += line + "\n";
+        size_t eq = line.find('=');
+        if (eq == string::npos) continue;
+        string key = upperText(trimText(line.substr(0, eq)));
+        string value = line.substr(eq + 1);
+        string digits = "";
+        for (size_t i = 0; i < value.length(); i++) {
+            if (value[i] >= '0' && value[i] <= '9') digits += value[i];
+        }
+        bool numeric = (key == "MAX TURNS" || key == "STARTING CREDIBILITY" ||
+                        key == "EVERY WRONG TURN" || key == "EVERY WRONG WORD");
+        if (!numeric) continue;
+        if (digits.empty()) { corrupt = true; continue; }
+        int number = parseNumber(digits);
+        if (key == "MAX TURNS") tTurns = number;
+        else if (key == "STARTING CREDIBILITY") tCred = number;
+        else if (key == "EVERY WRONG TURN") tTurnPen = number;
+        else tWordPen = number;
+        found++;
+    }
+    if (corrupt || found < 4 || tTurns < 1 || tCred < 1) {
+        cout << "HEIST ERROR: rules.txt is corrupted, default rules are used." << endl;
+        return;
+    }
+    maxTurns = tTurns;
+    startCredibility = tCred;
+    wrongTurnPenalty = tTurnPen;
+    wrongWordPenalty = tWordPen;
+    rulesText = text;
+}
+
+// Factory: creates the right child class object from the role text.
+// Returns a Character pointer so the engine can use polymorphism.
+Character* GameEngine::createCharacter(const string& role, const string& name,
+                                       const string& nat, int position) {
+    if (role == "Victim") return new Victim(name, nat, position);
+    if (role == "Cook") return new Cook(name, nat, position);
+    if (role == "Guard") return new Guard(name, nat, position);
+    if (role == "Servant") return new Servant(name, nat, position);
+    if (role == "Child") return new OwnersChild(name, nat, position);
+    if (role == "Partner_1" || role == "Partner_2") return new Partner(name, role, nat, position);
+    if (role == "PA") return new PA(name, nat, position);
+    throw FileException("characters.txt is corrupted: unknown role '" + role + "'.");
+}
+
+// Reads characters.txt (8 lines) and builds the Character objects.
+// Letters of every profile are kept in letterTable for later use.
+void GameEngine::loadCharacters() {
+    ifstream file("characters.txt");
+    if (!file.is_open()) throw FileException("File 'characters.txt' was not found.");
+    clearPeople();
+    int row = 0;
+    string line;
+    while (getline(file, line)) {
+        line = trimText(line);
+        if (line.empty() || line[0] == '#') continue;
+        string f[12];
+        int n = splitFields(line, f, 12);
+        if (n < 12 || row >= 8) throw FileException("File 'characters.txt' is corrupted.");
+        int position = parseNumber(f[3]);
+        if (position != row + 1) throw FileException("characters.txt is corrupted: W2Pos must be 1 to 8 in order.");
+        if ((row == 0) != (f[1] == "Victim")) throw FileException("characters.txt is corrupted: first line must be the Victim.");
+        people[row] = createCharacter(f[1], f[0], f[2], position);
+        for (int c = 0; c < 7; c++) {
+            if (f[4 + c].empty()) throw FileException("File 'characters.txt' is corrupted: missing letter.");
+            letterTable[row][c] = upperText(f[4 + c])[0];
+        }
+        row++;
+    }
+    if (row != 8) throw FileException("File 'characters.txt' is corrupted: exactly 8 lines are required.");
+}
+
+// Reads clue.txt: | Culprit_Role | Word_1 | Word_2 | (7 lines).
+// Returns the number of lines read and fills the three arrays.
+int GameEngine::readClueFile(string roles[], string words1[], string words2[]) const {
+    ifstream file("clue.txt");
+    if (!file.is_open()) throw FileException("File 'clue.txt' was not found.");
+    int count = 0;
+    string line;
+    while (getline(file, line)) {
+        line = trimText(line);
+        if (line.empty() || line[0] == '#') continue;
+        string f[4];
+        int n = splitFields(line, f, 4);
+        if (n < 3 || count >= 7) throw FileException("File 'clue.txt' is corrupted.");
+        roles[count] = f[0];
+        words1[count] = upperText(f[1]);
+        words2[count] = upperText(f[2]);
+        count++;
+    }
+    if (count != 7) throw FileException("File 'clue.txt' is corrupted: exactly 7 lines are required.");
+    return count;
+}
+
+// Randomly picks the culprit, marks the object and loads all clue data.
+// Scrabble, Cottage and every person receive the letters of that profile.
+void GameEngine::selectCulprit() {
+    string roles[7], words1[7], words2[7];
+    readClueFile(roles, words1, words2);
+
+    int pick = 1 + rand() % 7;                 // 1..7 -> the victim (index 0) is never picked
+    people[pick]->isCulprit = true;            // friend class: direct access
+    culpritRole = people[pick]->characterRole;
+
+    int column = -1;
+    for (int i = 0; i < 7; i++) {
+        if (roles[i] == culpritRole) column = i;
+    }
+    if (column < 0) throw FileException("clue.txt has no line for the role '" + culpritRole + "'.");
+
+    scrabble.loadWords(words1[column], words2[column]);
+    cottage.loadFromFile("locations.txt", column);
+    for (int i = 0; i < 8; i++) {
+        people[i]->setClueLetter(letterTable[i][column]);
+    }
+}
+
